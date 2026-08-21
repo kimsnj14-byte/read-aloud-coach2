@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Read Aloud Coach</title>
+<style>
+  :root{
+    --paper:#FAF7EF;
+    --paper-deep:#F3EEE0;
+    --rule:#DDD6C1;
+    --ink:#22303F;
+    --ink-soft:#5B6472;
+    --accent:#2E6E52;
+    --accent-soft:#E3EEE7;
+    --accent-deep:#1F4E3A;
+    --warn:#B9762A;
+    --warn-soft:#FBEBD8;
+    --error:#BE3B3B;
+    --error-soft:#FBE7E7;
+    --card:#FFFFFF;
+    --radius:6px;
+    --font-display: Georgia, 'Iowan Old Style', 'Nanum Myeongjo', 'Noto Serif KR', serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink); font-family:var(--font-body);
+    line-height:1.5;
+  }
+  .hidden{display:none !important;}
+  #app{max-width:760px; margin:0 auto; padding:0 20px 60px;}
+  header.top{
+    padding:26px 4px 18px; display:flex; align-items:flex-end; justify-content:space-between;
+    border-bottom:3px double var(--rule); margin-bottom:22px; gap:12px; flex-wrap:wrap;
+  }
+  header.top h1{
+    font-family:var(--font-display); font-size:26px; font-weight:700; margin:0 0 4px; color:var(--accent-deep);
+    letter-spacing:0.2px;
+  }
+  header.top .tag{font-size:12.5px; color:var(--ink-soft); letter-spacing:0.4px;}
+  header.top .right{display:flex; align-items:center; gap:10px;}
+  .userchip{
+    font-size:12.5px; background:var(--card); border:1px solid var(--rule); border-radius:20px;
+    padding:5px 12px; color:var(--ink-soft); font-family:var(--font-mono);
+  }
+  button, .btn{
+    font-family:var(--font-body); font-size:14.5px; cursor:pointer; border-radius:var(--radius);
+    border:1px solid var(--rule); background:var(--card); color:var(--ink); padding:10px 16px;
+    transition:transform .08s ease, background .15s ease, border-color .15s ease;
+  }
+  button:hover{border-color:var(--accent);}
+  button:active{transform:scale(0.98);}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600;}
+  button.primary:hover{background:var(--accent-deep);}
+  button.warn{background:var(--warn); border-color:var(--warn); color:#fff;}
+  button.ghost{background:transparent; border-color:transparent; color:var(--ink-soft); padding:6px 10px;}
+  button.small{padding:6px 11px; font-size:13px;}
+  button:disabled{opacity:0.45; cursor:not-allowed;}
+  input[type=text], input[type=password], textarea{
+    width:100%; font-family:var(--font-body); font-size:15px; padding:10px 12px; border-radius:var(--radius);
+    border:1px solid var(--rule); background:#fff; color:var(--ink);
+  }
+  textarea{min-height:140px; resize:vertical; line-height:1.7;}
+  label{font-size:13px; color:var(--ink-soft); display:block; margin:14px 0 6px; font-weight:600;}
+  .card{
+    background:var(--card); border:1px solid var(--rule); border-radius:12px; padding:22px 24px; margin-bottom:18px;
+  }
+  .center{max-width:420px; margin:60px auto;}
+  h2.section{font-family:var(--font-display); font-size:20px; margin:0 0 16px; color:var(--accent-deep);}
+  .banner{
+    background:var(--warn-soft); border:1px solid var(--warn); color:#5c3d15; padding:10px 14px;
+    border-radius:var(--radius); font-size:13px; margin-bottom:16px;
+  }
+  .banner.danger{background:var(--error-soft); border-color:var(--error); color:#5c1515;}
+  .textlist{display:flex; flex-direction:column; gap:10px;}
+  .textitem{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:14px 16px; background:var(--card); border:1px solid var(--rule); border-radius:10px;
+  }
+  .textitem .ti-title{font-weight:600; font-size:15.5px;}
+  .textitem .ti-meta{font-size:12px; color:var(--ink-soft); margin-top:2px;}
+  .empty{
+    text-align:center; padding:40px 20px; color:var(--ink-soft); border:1px dashed var(--rule); border-radius:10px;
+  }
+  .passage{
+    font-family:var(--font-display); font-size:19px; line-height:2.15;
+    padding:22px 24px; border-radius:8px; color:var(--ink);
+    background-image: repeating-linear-gradient(var(--card), var(--card) 37px, var(--rule) 38px);
+    border:1px solid var(--rule);
+  }
+  .rate-row{display:flex; gap:8px; margin:12px 0 18px;}
+  .rate-row button.active{background:var(--accent-soft); border-color:var(--accent); color:var(--accent-deep); font-weight:600;}
+  .practice-controls{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:6px;}
+  .rec-indicator{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--error); font-weight:600;}
+  .rec-dot{width:9px; height:9px; border-radius:50%; background:var(--error); animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.25;}}
+  .bars{display:flex; align-items:flex-end; gap:2px; height:16px;}
+  .bars span{width:3px; background:var(--error); animation:bar 0.9s ease-in-out infinite;}
+  .bars span:nth-child(2){animation-delay:.15s;} .bars span:nth-child(3){animation-delay:.3s;}
+  .bars span:nth-child(4){animation-delay:.45s;} .bars span:nth-child(5){animation-delay:.6s;}
+  @keyframes bar{0%,100%{height:4px;}50%{height:16px;}}
+  .caption{margin-top:10px; font-size:14px; color:var(--ink-soft); min-height:20px; font-style:italic;}
+  .scorebox{display:flex; align-items:baseline; gap:10px; margin-bottom:6px;}
+  .scorebox .num{font-family:var(--font-display); font-size:44px; font-weight:700; color:var(--accent-deep);}
+  .scorebox .den{font-size:16px; color:var(--ink-soft);}
+  .w-ok{color:var(--ink);}
+  .w-err{color:var(--error); font-weight:700; text-decoration:underline wavy var(--error); text-underline-offset:3px;}
+  .w-del{text-decoration:line-through wavy var(--error); color:#8a4949;}
+  .w-ins{color:var(--error); font-size:0.72em; border:1px dashed var(--error); padding:1px 5px; border-radius:5px; margin:0 3px; vertical-align:2px;}
+  .errlist{list-style:none; padding:0; margin:12px 0 0; display:flex; flex-direction:column; gap:8px;}
+  .errlist li{
+    background:var(--error-soft); border-left:3px solid var(--error); padding:9px 12px; border-radius:0 6px 6px 0; font-size:13.5px;
+  }
+  .errlist .etype{font-weight:700; color:var(--error); margin-right:6px;}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  table th, table td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--rule);}
+  table th{color:var(--ink-soft); font-weight:600; font-size:12px;}
+  .row{display:flex; gap:10px; flex-wrap:wrap;}
+  .muted{color:var(--ink-soft); font-size:13px;}
+  audio{width:100%; margin-top:10px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div>
+      <h1>Read Aloud Coach</h1>
+      <div class="tag">중학교 영어 읽기 연습 · 발음 진단</div>
+    </div>
+    <div class="right">
+      <span id="userchip" class="userchip hidden"></span>
+      <button class="ghost small" id="btn-teacher-toggle">교사 모드</button>
+    </div>
+  </header>
+
+  <div id="view-login">
+    <div class="card center">
+      <h2 class="section">학생 확인</h2>
+      <label>학번</label>
+      <input type="text" id="in-sid" placeholder="예: 30215" inputmode="numeric">
+      <label>이름</label>
+      <input type="text" id="in-name" placeholder="예: 김민준">
+      <div style="margin-top:18px;">
+        <button class="primary" id="btn-login" style="width:100%;">연습 시작하기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-home" class="hidden">
+    <h2 class="section">지문을 선택하세요</h2>
+    <div id="home-list" class="textlist"></div>
+  </div>
+
+  <div id="view-teacher-auth" class="hidden">
+    <div class="card center">
+      <h2 class="section">교사 인증</h2>
+      <p class="muted" id="teacher-auth-note">교사 모드 비밀번호를 입력하세요.</p>
+      <input type="password" id="in-teacher-pw" placeholder="비밀번호">
+      <div style="margin-top:14px; display:flex; gap:8px;">
+        <button class="primary" id="btn-teacher-auth-submit" style="flex:1;">확인</button>
+        <button id="btn-teacher-auth-cancel">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-teacher" class="hidden">
+    <div id="banner-appsscript" class="banner danger hidden"></div>
+    <div id="banner-gemini" class="banner hidden"></div>
+
+    <div class="card">
+      <h2 class="section">지문 업로드</h2>
+      <label>제목</label>
+      <input type="text" id="tt-title" placeholder="예: Unit 4 - My Favorite Season">
+      <label>본문 (학생이 따라 읽을 텍스트)</label>
+      <textarea id="tt-content" placeholder="여기에 영어 지문을 붙여넣으세요."></textarea>
+      <div style="margin-top:14px;">
+        <button class="primary" id="btn-add-text">지문 저장</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2 class="section">저장된 지문</h2>
+      <div id="teacher-textlist" class="textlist"></div>
+    </div>
+    <div class="card">
+      <h2 class="section">학생 기록</h2>
+      <div class="row" style="margin-bottom:12px;">
+        <button class="small" id="btn-export-csv">CSV로 내보내기</button>
+        <button class="small" id="btn-refresh-records">새로고침</button>
+      </div>
+      <div id="records-wrap"></div>
+    </div>
+    <div class="card">
+      <h2 class="section">교사 모드 비밀번호</h2>
+      <p class="muted">Apps Script 편집기 → 프로젝트 설정 → 스크립트 속성에서 <code>TEACHER_PASSWORD</code> 이름으로 원하는 비밀번호를 등록하세요. 등록해두면 "교사 모드" 클릭 시 비밀번호를 입력해야만 들어올 수 있습니다. 등록하지 않으면 누구나 접근할 수 있으니 꼭 설정을 권장합니다.</p>
+    </div>
+    <div class="card">
+      <h2 class="section">연결 설정 안내</h2>
+      <p class="muted">이 파일 맨 위쪽 <code>CONFIG.APPS_SCRIPT_URL</code>에 Apps Script 배포 주소를 채운 뒤 저장해주세요. Gemini API 키는 이 파일에 넣지 않습니다 — Apps Script 편집기 → 프로젝트 설정 → 스크립트 속성에서 <code>GEMINI_API_KEY</code> 이름으로 등록하면, 키가 브라우저에 전혀 노출되지 않고 서버에서만 사용됩니다.</p>
+    </div>
+  </div>
+
+  <div id="view-practice" class="hidden">
+    <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <button class="ghost small" id="btn-back-home">← 지문 목록</button>
+      <span class="muted" id="practice-title"></span>
+    </div>
+    <div id="stt-warning" class="banner hidden"></div>
+    <div class="card">
+      <div class="passage" id="passage-text"></div>
+      <div class="rate-row">
+        <span class="muted" style="align-self:center;">듣기 속도:</span>
+        <button class="small" data-rate="0.75">천천히</button>
+        <button class="small active" data-rate="0.85">보통</button>
+        <button class="small" data-rate="1.0">빠르게</button>
+      </div>
+      <div class="practice-controls">
+        <button id="btn-listen">🔊 원어민 발음 듣기</button>
+        <button id="btn-record" class="primary">🎙 녹음 시작</button>
+        <button id="btn-stop" class="warn hidden">■ 녹음 중지 및 채점</button>
+        <span id="rec-indicator" class="rec-indicator hidden"><span class="rec-dot"></span>녹음 중<span class="bars"><span></span><span></span><span></span><span></span><span></span></span></span>
+      </div>
+      <div class="caption" id="live-caption"></div>
+    </div>
+  </div>
+
+  <div id="view-result" class="hidden">
+    <div class="card">
+      <div class="scorebox"><span class="num" id="result-score">-</span><span class="den">/ 10점</span></div>
+      <div class="muted" id="result-meta"></div>
+      <audio id="result-audio" controls></audio>
+    </div>
+    <div class="card">
+      <h2 class="section">채점 결과</h2>
+      <div class="passage" id="result-passage"></div>
+      <ul class="errlist" id="result-errlist"></ul>
+    </div>
+    <div class="row">
+      <button class="primary" id="btn-retry">다시 연습하고 녹음하기</button>
+      <button id="btn-other-text">다른 지문 선택</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 여기에 Apps Script 웹 앱 주소(.../exec)를 채워주세요.
+// Gemini API 키는 여기 넣지 않습니다 — Apps Script 프로젝트의
+// "프로젝트 설정 → 스크립트 속성"에 GEMINI_API_KEY로 등록하세요.
+// ============================================================
+const CONFIG = {
+  APPS_SCRIPT_URL: ''            // 예: https://script.google.com/macros/s/AKfycb.../exec
+};
+// ============================================================
+
+const S = {
+  user:null, texts:[], records:[], currentText:null, isTeacher:false,
+  rate:0.85, mediaRecorder:null, stream:null, audioChunks:[], recognition:null,
+  finalTranscript:'', lastAudioBlob:null, lastAudioMime:'audio/webm', lastResult:null, sttSupported:false,
+  geminiConfigured:false, teacherAuthed:false
+};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function show(id){ document.querySelectorAll('#app > div[id^="view-"]').forEach(v=>v.classList.add('hidden')); $(id).classList.remove('hidden'); }
+function uid(){ return (crypto.randomUUID ? crypto.randomUUID() : 'id-'+Date.now()+'-'+Math.random().toString(16).slice(2)); }
+
+function getLastUser(){ try{ return JSON.parse(localStorage.getItem('rac_lastUser')||'null'); }catch(e){ return null; } }
+function setLastUser(u){ try{ localStorage.setItem('rac_lastUser', JSON.stringify(u)); }catch(e){} }
+
+// ---------- Apps Script API bridge ----------
+function apiConfigured(){ return !!CONFIG.APPS_SCRIPT_URL; }
+async function fetchWithTimeout(url, options, timeoutMs){
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(), timeoutMs || 12000);
+  try{
+    return await fetch(url, Object.assign({}, options, {signal: controller.signal}));
+  }catch(e){
+    if(e.name === 'AbortError') throw new Error('서버 응답이 너무 오래 걸립니다 (시간 초과). 네트워크나 방화벽이 script.google.com 접속을 막고 있는지 확인해주세요.');
+    throw new Error('네트워크 오류: ' + e.message);
+  }finally{
+    clearTimeout(timer);
+  }
+}
+async function apiGet(action){
+  if(!apiConfigured()) throw new Error('Apps Script 연결이 설정되지 않았습니다.');
+  const res = await fetchWithTimeout(CONFIG.APPS_SCRIPT_URL + '?action=' + action);
+  if(!res.ok) throw new Error('서버 응답 오류 (' + res.status + ')');
+  return res.json();
+}
+async function apiPost(payload, timeoutMs){
+  if(!apiConfigured()) throw new Error('Apps Script 연결이 설정되지 않았습니다.');
+  // Apps Script does not send CORS headers on POST responses, so the browser
+  // blocks reading them even when the server succeeds. We fire the request
+  // with mode:'no-cors' (can't read the body, but the write still happens)
+  // and treat resolution of the fetch promise as "request delivered".
+  await fetchWithTimeout(CONFIG.APPS_SCRIPT_URL, {
+    method:'POST',
+    mode:'no-cors',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify(payload)
+  }, timeoutMs);
+  return { ok:true };
+}
+async function pollForResult(requestId, timeoutMs){
+  const deadline = Date.now() + (timeoutMs || 40000);
+  while(Date.now() < deadline){
+    try{
+      const data = await apiGet('checkResult&requestId=' + encodeURIComponent(requestId));
+      if(data.ready) return data.data;
+    }catch(e){ /* keep polling */ }
+    await new Promise(r=>setTimeout(r, 1500));
+  }
+  throw new Error('채점 결과를 기다리는 시간이 초과되었습니다.');
+}
+
+async function loadTexts(){
+  try{ const data = await apiGet('getTexts'); S.texts = data.texts || []; return {ok:true}; }
+  catch(e){ S.texts = []; return {ok:false, error:e.message}; }
+}
+async function loadRecords(){
+  try{ const data = await apiGet('getRecords'); S.records = data.records || []; return {ok:true}; }
+  catch(e){ S.records = []; return {ok:false, error:e.message}; }
+}
+async function loadGeminiStatus(){
+  try{ const data = await apiGet('geminiStatus'); S.geminiConfigured = !!data.configured; }
+  catch(e){ S.geminiConfigured = false; }
+}
+
+function updateUserChip(){
+  const chip = $('userchip');
+  if(S.user){ chip.textContent = S.user.sid + ' · ' + S.user.name; chip.classList.remove('hidden'); }
+  else chip.classList.add('hidden');
+}
+
+// ---------- LOGIN ----------
+$('btn-login').addEventListener('click', async ()=>{
+  const sid = $('in-sid').value.trim();
+  const name = $('in-name').value.trim();
+  if(!sid || !name){ alert('학번과 이름을 모두 입력해주세요.'); return; }
+  S.user = {sid, name};
+  setLastUser(S.user);
+  updateUserChip();
+  await loadGeminiStatus();
+  await goHome();
+});
+
+(function initLogin(){
+  const last = getLastUser();
+  if(last){ $('in-sid').value = last.sid||''; $('in-name').value = last.name||''; }
+})();
+
+// ---------- TEACHER TOGGLE ----------
+$('btn-teacher-toggle').addEventListener('click', async ()=>{
+  if(S.isTeacher){
+    S.isTeacher = false;
+    $('btn-teacher-toggle').textContent = '교사 모드';
+    await goHome();
+    return;
+  }
+  if(S.teacherAuthed){
+    S.isTeacher = true;
+    $('btn-teacher-toggle').textContent = '학생 화면으로';
+    show('view-teacher');
+    await renderTeacher();
+    return;
+  }
+  $('in-teacher-pw').value = '';
+  $('teacher-auth-note').textContent = '교사 모드 비밀번호를 입력하세요.';
+  show('view-teacher-auth');
+  $('in-teacher-pw').focus();
+});
+
+$('btn-teacher-auth-cancel').addEventListener('click', async ()=>{
+  await goHome();
+});
+
+async function submitTeacherAuth(){
+  const pw = $('in-teacher-pw').value;
+  const btn = $('btn-teacher-auth-submit');
+  btn.disabled = true; btn.textContent = '확인 중...';
+  try{
+    const data = await apiGet('checkTeacherPassword&password=' + encodeURIComponent(pw));
+    if(data.valid){
+      S.teacherAuthed = true;
+      S.isTeacher = true;
+      $('btn-teacher-toggle').textContent = '학생 화면으로';
+      show('view-teacher');
+      await renderTeacher();
+      if(data.unset){
+        alert('아직 교사 모드 비밀번호가 설정되지 않았습니다. Apps Script 스크립트 속성에 TEACHER_PASSWORD를 등록해 보안을 강화하세요.');
+      }
+    } else {
+      $('teacher-auth-note').textContent = '비밀번호가 올바르지 않습니다. 다시 시도해주세요.';
+      $('in-teacher-pw').value = '';
+      $('in-teacher-pw').focus();
+    }
+  }catch(e){
+    $('teacher-auth-note').textContent = '인증 서버에 연결할 수 없습니다: ' + e.message;
+  }finally{
+    btn.disabled = false; btn.textContent = '확인';
+  }
+}
+$('btn-teacher-auth-submit').addEventListener('click', submitTeacherAuth);
+$('in-teacher-pw').addEventListener('keydown', (e)=>{ if(e.key==='Enter') submitTeacherAuth(); });
+
+// ---------- HOME (student text list) ----------
+async function goHome(){
+  $('home-list').innerHTML = '<div class="empty">불러오는 중...</div>';
+  show('view-home');
+  const status = await loadTexts();
+  renderHome(status);
+}
+function renderHome(status){
+  const wrap = $('home-list');
+  if(status && !status.ok){
+    wrap.innerHTML = '<div class="empty">지문을 불러올 수 없습니다.<br>선생님께 문의해주세요. (오류: ' + esc(status.error) + ')</div>';
+    return;
+  }
+  if(S.texts.length===0){
+    wrap.innerHTML = '<div class="empty">아직 등록된 지문이 없습니다.<br>선생님이 "교사 모드"에서 지문을 업로드하면 여기 표시됩니다.</div>';
+    return;
+  }
+  wrap.innerHTML = S.texts.map(t=>`
+    <div class="textitem">
+      <div>
+        <div class="ti-title">${esc(t.title)}</div>
+        <div class="ti-meta">${tokenize(t.content).length} words</div>
+      </div>
+      <button class="primary small" data-id="${t.id}">연습 시작</button>
+    </div>`).join('');
+  wrap.querySelectorAll('button[data-id]').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      S.currentText = S.texts.find(t=>t.id===b.dataset.id);
+      openPractice();
+    });
+  });
+}
+
+// ---------- TEACHER PANEL ----------
+$('btn-add-text').addEventListener('click', async ()=>{
+  const title = $('tt-title').value.trim();
+  const content = $('tt-content').value.trim();
+  if(!title || !content){ alert('제목과 본문을 모두 입력해주세요.'); return; }
+  const btn = $('btn-add-text');
+  btn.disabled = true; btn.textContent = '저장 중...';
+  try{
+    await apiPost({action:'saveText', id:uid(), title, content, createdAt:Date.now()});
+    $('tt-title').value=''; $('tt-content').value='';
+    await refreshTeacherTexts();
+  }catch(e){
+    alert('저장 실패: ' + e.message);
+  }finally{
+    btn.disabled = false; btn.textContent = '지문 저장';
+  }
+});
+
+async function refreshTeacherTexts(){
+  $('teacher-textlist').innerHTML = '<div class="empty">불러오는 중...</div>';
+  const status = await loadTexts();
+  renderTeacherTextList(status);
+}
+
+function renderTeacherTextList(status){
+  const wrap = $('teacher-textlist');
+  if(status && !status.ok){ wrap.innerHTML = '<div class="empty">지문을 불러올 수 없습니다. (' + esc(status.error) + ')</div>'; return; }
+  if(S.texts.length===0){ wrap.innerHTML = '<div class="empty">등록된 지문이 없습니다.</div>'; return; }
+  wrap.innerHTML = S.texts.map(t=>`
+    <div class="textitem">
+      <div>
+        <div class="ti-title">${esc(t.title)}</div>
+        <div class="ti-meta">${tokenize(t.content).length} words</div>
+      </div>
+      <button class="ghost small" data-del="${t.id}">삭제</button>
+    </div>`).join('');
+  wrap.querySelectorAll('button[data-del]').forEach(b=>{
+    b.addEventListener('click', async ()=>{
+      if(!confirm('이 지문을 삭제할까요?')) return;
+      try{
+        await apiPost({action:'deleteText', id:b.dataset.del});
+        await refreshTeacherTexts();
+      }catch(e){ alert('삭제 실패: ' + e.message); }
+    });
+  });
+}
+
+async function renderTeacher(){
+  const appsBanner = $('banner-appsscript');
+  if(!CONFIG.APPS_SCRIPT_URL){
+    appsBanner.textContent = '⚠ Apps Script 연결이 설정되지 않았습니다. 지문 업로드와 기록 저장이 작동하지 않습니다. 파일 맨 아래 CONFIG.APPS_SCRIPT_URL을 채우고 저장해주세요.';
+    appsBanner.classList.remove('hidden');
+  } else {
+    appsBanner.classList.add('hidden');
+  }
+  const geminiBanner = $('banner-gemini');
+  await loadGeminiStatus();
+  if(!S.geminiConfigured){
+    geminiBanner.textContent = 'Gemini API 키가 서버(Apps Script)에 설정되지 않아 브라우저 자체 음성인식(Chrome 전용)으로 채점됩니다. Apps Script 편집기 → 프로젝트 설정 → 스크립트 속성에서 GEMINI_API_KEY를 등록하세요.';
+    geminiBanner.classList.remove('hidden');
+  } else {
+    geminiBanner.classList.add('hidden');
+  }
+  await refreshTeacherTexts();
+  await refreshTeacherRecords();
+}
+
+async function refreshTeacherRecords(){
+  $('records-wrap').innerHTML = '<div class="empty">불러오는 중...</div>';
+  const status = await loadRecords();
+  renderRecordsTable(status);
+}
+
+$('btn-refresh-records').addEventListener('click', refreshTeacherRecords);
+
+function renderRecordsTable(status){
+  const wrap = $('records-wrap');
+  if(status && !status.ok){ wrap.innerHTML = '<div class="empty">기록을 불러올 수 없습니다. (' + esc(status.error) + ')</div>'; return; }
+  if(S.records.length===0){ wrap.innerHTML = '<div class="empty">아직 기록이 없습니다.</div>'; return; }
+  const rows = S.records.slice().reverse().map(r=>`
+    <tr>
+      <td>${esc(new Date(r.timestamp).toLocaleString('ko-KR'))}</td>
+      <td>${esc(r.studentId)}</td>
+      <td>${esc(r.name)}</td>
+      <td>${esc(r.textTitle)}</td>
+      <td>${esc(r.score)}</td>
+      <td>${esc(r.errorCount)}</td>
+      <td>${r.recordingUrl ? `<a href="${esc(r.recordingUrl)}" target="_blank" rel="noopener">▶ 듣기</a>` : ''}</td>
+    </tr>`).join('');
+  wrap.innerHTML = `<table><thead><tr><th>시간</th><th>학번</th><th>이름</th><th>지문</th><th>점수</th><th>오류수</th><th>녹음</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+$('btn-export-csv').addEventListener('click', async ()=>{
+  await refreshTeacherRecords();
+  if(S.records.length===0){ alert('내보낼 기록이 없습니다.'); return; }
+  const header = ['timestamp','studentId','name','textTitle','score','errorCount','errorsSummary','recordingUrl'];
+  const csvRows = [header.join(',')];
+  S.records.forEach(r=>{
+    const row = [new Date(r.timestamp).toISOString(), r.studentId, r.name, r.textTitle, r.score, r.errorCount, r.errorsSummary, r.recordingUrl || '']
+      .map(v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`);
+    csvRows.push(row.join(','));
+  });
+  const blob = new Blob(["\uFEFF"+csvRows.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'read_aloud_records.csv';
+  a.click();
+});
+
+// ---------- TEXT UTIL ----------
+function tokenize(text){ return String(text==null?'':text).trim().split(/\s+/).filter(Boolean); }
+function norm(w){ return w.toLowerCase().replace(/[^a-z0-9']/g,''); }
+
+function alignWords(ref, hyp){
+  const n=ref.length, m=hyp.length;
+  const dp = Array.from({length:n+1}, ()=>new Array(m+1).fill(0));
+  for(let i=0;i<=n;i++) dp[i][0]=i;
+  for(let j=0;j<=m;j++) dp[0][j]=j;
+  for(let i=1;i<=n;i++){
+    for(let j=1;j<=m;j++){
+      const cost = norm(ref[i-1])===norm(hyp[j-1]) ? 0 : 1;
+      dp[i][j] = Math.min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1]+cost);
+    }
+  }
+  let i=n, j=m; const ops=[];
+  while(i>0 || j>0){
+    const diagOk = i>0 && j>0;
+    const cost = diagOk ? (norm(ref[i-1])===norm(hyp[j-1]) ? 0 : 1) : Infinity;
+    if(diagOk && dp[i][j] === dp[i-1][j-1] + cost){
+      ops.unshift({type: cost===0 ? 'equal' : 'sub', ref:ref[i-1], hyp:hyp[j-1]});
+      i--; j--;
+    } else if(i>0 && dp[i][j] === dp[i-1][j]+1){
+      ops.unshift({type:'del', ref:ref[i-1]});
+      i--;
+    } else {
+      ops.unshift({type:'ins', hyp:hyp[j-1]});
+      j--;
+    }
+  }
+  return ops;
+}
+
+// ---------- PRACTICE ----------
+function openPractice(){
+  $('practice-title').textContent = S.currentText.title;
+  $('passage-text').textContent = S.currentText.content;
+  $('live-caption').textContent = '';
+  $('btn-stop').classList.add('hidden');
+  $('rec-indicator').classList.add('hidden');
+  $('btn-record').classList.remove('hidden');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  S.sttSupported = !!SR;
+  const banner = $('stt-warning');
+  if(S.geminiConfigured){
+    banner.classList.add('hidden');
+  } else if(!S.sttSupported){
+    banner.textContent = '이 브라우저는 발음 인식(음성-텍스트 변환)을 지원하지 않고, Gemini API 키도 설정되지 않았습니다. 듣기·녹음은 가능하지만 자동 채점은 제공되지 않습니다. Chrome을 사용해주세요.';
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+  show('view-practice');
+}
+$('btn-back-home').addEventListener('click', goHome);
+
+document.querySelectorAll('.rate-row button[data-rate]').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.rate-row button[data-rate]').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    S.rate = parseFloat(b.dataset.rate);
+  });
+});
+
+let voicesCache = [];
+function loadVoices(){ voicesCache = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }
+if('speechSynthesis' in window){
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+$('btn-listen').addEventListener('click', ()=>{
+  if(!('speechSynthesis' in window)){ alert('이 브라우저는 음성 재생을 지원하지 않습니다. Chrome을 사용해주세요.'); return; }
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(S.currentText.content);
+  u.lang = 'en-US'; u.rate = S.rate; u.pitch = 1;
+  const v = voicesCache.find(v=>v.lang==='en-US' && /Natural|Google/i.test(v.name)) || voicesCache.find(v=>v.lang==='en-US') || voicesCache[0];
+  if(v) u.voice = v;
+  window.speechSynthesis.speak(u);
+});
+
+$('btn-record').addEventListener('click', async ()=>{
+  try{ S.stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ alert('마이크 권한이 필요합니다.'); return; }
+  S.audioChunks = [];
+  S.recordStartedAt = Date.now();
+  const candidates = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+  const chosen = candidates.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  S.lastAudioMime = chosen ? chosen.split(';')[0] : 'audio/webm';
+  S.mediaRecorder = chosen ? new MediaRecorder(S.stream, {mimeType: chosen}) : new MediaRecorder(S.stream);
+  S.mediaRecorder.ondataavailable = e=>{ if(e.data.size>0) S.audioChunks.push(e.data); };
+  S.mediaRecorder.start();
+
+  S.finalTranscript = '';
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(SR){
+    S.recognition = new SR();
+    S.recognition.lang = 'en-US';
+    S.recognition.continuous = true;
+    S.recognition.interimResults = true;
+    S.recognition.onresult = (e)=>{
+      let interim = '';
+      for(let i=e.resultIndex; i<e.results.length; i++){
+        const t = e.results[i][0].transcript;
+        if(e.results[i].isFinal) S.finalTranscript += t + ' '; else interim += t;
+      }
+      $('live-caption').textContent = (S.finalTranscript + interim).trim();
+    };
+    S.recognition.onerror = (e)=>console.warn('recognition error', e.error);
+    try{ S.recognition.start(); }catch(e){}
+  }
+  $('btn-record').classList.add('hidden');
+  $('btn-stop').classList.remove('hidden');
+  $('rec-indicator').classList.remove('hidden');
+});
+
+$('btn-stop').addEventListener('click', async ()=>{
+  $('btn-stop').classList.add('hidden');
+  $('rec-indicator').classList.add('hidden');
+  const blob = await new Promise(resolve=>{
+    S.mediaRecorder.onstop = ()=>{
+      const b = new Blob(S.audioChunks, {type:S.lastAudioMime});
+      S.stream.getTracks().forEach(t=>t.stop());
+      resolve(b);
+    };
+    S.mediaRecorder.stop();
+    if(S.recognition){ try{ S.recognition.stop(); }catch(e){} }
+  });
+  S.lastAudioBlob = blob;
+  await new Promise(r=>setTimeout(r, 400)); // let final recognition results settle
+  await analyzeAndShowResult();
+});
+
+function blobToBase64(blob){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onloadend = ()=>resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function analyzeWithGemini(refText, blob, mimeType){
+  const base64 = await blobToBase64(blob);
+  const requestId = uid();
+  await apiPost({ action:'analyzePronunciation', requestId: requestId, refText: refText, audioBase64: base64, mimeType: mimeType }, 45000);
+  const outcome = await pollForResult(requestId, 40000);
+  if(!outcome.ok) throw new Error(outcome.error || 'Gemini 채점에 실패했습니다.');
+  const parsed = outcome.result;
+  if(!parsed || !Array.isArray(parsed.words)) throw new Error('Gemini 응답 형식이 예상과 다릅니다.');
+  return {
+    score: Math.max(0, Math.min(10, Math.round(parsed.score*10)/10)),
+    wordItems: parsed.words.map(w=>({word:w.word, status:w.status})),
+    insertedWords: Array.isArray(parsed.insertedWords) ? parsed.insertedWords : [],
+    source:'gemini'
+  };
+}
+
+function analyzeWithLocalSTT(refText, hypText){
+  const refWords = tokenize(refText);
+  const hypWords = tokenize(hypText);
+  if(hypWords.length===0) return null;
+  const ops = alignWords(refWords, hypWords);
+  const correct = ops.filter(o=>o.type==='equal').length;
+  const score = Math.round((correct/refWords.length)*100)/10;
+  const wordItems = [];
+  const insertedWords = [];
+  ops.forEach(o=>{
+    if(o.type==='equal') wordItems.push({word:o.ref, status:'correct'});
+    else if(o.type==='sub') wordItems.push({word:o.ref, status:'mispronounced', heard:o.hyp});
+    else if(o.type==='del') wordItems.push({word:o.ref, status:'omitted'});
+    else if(o.type==='ins') insertedWords.push(o.hyp);
+  });
+  return {score, wordItems, insertedWords, source:'local'};
+}
+
+function buildErrors(result){
+  const errors = [];
+  result.wordItems.forEach(w=>{
+    if(w.status==='omitted') errors.push({type:'단어 누락', word:w.word});
+    else if(w.status==='mispronounced') errors.push({type:'발음 오류', word:w.word, heard:w.heard});
+  });
+  result.insertedWords.forEach(w=>errors.push({type:'단어 추가', word:w}));
+  return errors;
+}
+
+async function analyzeAndShowResult(){
+  $('result-score').textContent = '...';
+  show('view-result');
+  $('result-audio').src = URL.createObjectURL(S.lastAudioBlob);
+  $('result-meta').textContent = '채점 중입니다...';
+  $('result-passage').textContent = S.currentText.content;
+  $('result-errlist').innerHTML = '';
+
+  const refText = S.currentText.content;
+  let result = null;
+  let note = '';
+
+  const durationSec = Math.max(1, (Date.now() - (S.recordStartedAt || Date.now())) / 1000);
+  const bytesPerSec = S.lastAudioBlob.size / durationSec;
+  if(bytesPerSec < 400){
+    note = '⚠ 녹음 파일 용량이 비정상적으로 작습니다 (초당 약 ' + Math.round(bytesPerSec) + '바이트). 마이크에 소리가 제대로 들어가지 않았을 수 있습니다 — 마이크 설정을 확인하고 다시 녹음해보세요. ';
+  }
+
+  if(S.geminiConfigured){
+    try{
+      $('result-meta').textContent = 'Gemini에게 발음을 분석시키는 중입니다 (최대 1분 정도 걸릴 수 있어요)...';
+      result = await analyzeWithGemini(refText, S.lastAudioBlob, S.lastAudioMime);
+    }catch(e){
+      console.warn('Gemini analysis failed', e);
+      note += 'Gemini 채점 실패 (' + e.message + '). ';
+    }
+  }
+  if(!result){
+    result = analyzeWithLocalSTT(refText, S.finalTranscript);
+    if(result) note += S.geminiConfigured ? '브라우저 자체 인식으로 대체 채점했습니다.' : '';
+  }
+
+  if(!result){
+    S.lastResult = {score:null, wordItems:[], insertedWords:[], errors:[], source:'none'};
+    $('result-score').textContent = '-';
+    $('result-meta').textContent = note || '자동 채점을 사용할 수 없습니다 (Gemini 키가 없고, 이 브라우저는 음성인식을 지원하지 않습니다). 녹음은 결과 화면에서만 들을 수 있고 저장되지 않습니다.';
+    renderResult();
+    return;
+  }
+
+  result.errors = buildErrors(result);
+  S.lastResult = result;
+  renderResult(note);
+  saveResultRecord().then(saved=>{
+    if(!saved){
+      const metaEl = $('result-meta');
+      if(metaEl) metaEl.textContent += '  ·  시트 저장 실패(네트워크/연결 확인 필요)';
+    }
+  });
+}
+
+function renderResult(note){
+  const r = S.lastResult;
+  if(r.score===null){ return; }
+  $('result-score').textContent = r.score;
+  const sourceLabel = r.source==='gemini' ? 'Gemini AI 채점' : (r.source==='local' ? '브라우저 음성인식 채점' : '');
+  $('result-meta').textContent = `${S.currentText.title}  ·  ${S.user.sid} ${S.user.name}  ·  ${sourceLabel}` + (note ? '  ·  ' + note : '');
+
+  let html = r.wordItems.map(w=>{
+    if(w.status==='correct') return `<span class="w-ok">${esc(w.word)}</span>`;
+    if(w.status==='mispronounced'){
+      const title = w.heard ? ` title="인식된 발음: ${esc(w.heard)}"` : '';
+      return `<span class="w-err"${title}>${esc(w.word)}</span>`;
+    }
+    if(w.status==='omitted') return `<span class="w-err w-del">${esc(w.word)}</span>`;
+    return `<span class="w-ok">${esc(w.word)}</span>`;
+  }).join(' ');
+  if(r.insertedWords.length){
+    html += ' ' + r.insertedWords.map(w=>`<span class="w-ins">+${esc(w)}</span>`).join(' ');
+  }
+  $('result-passage').innerHTML = html;
+
+  if(r.errors.length===0){
+    $('result-errlist').innerHTML = '<li style="background:var(--accent-soft); border-left-color:var(--accent); color:var(--accent-deep);">오류가 발견되지 않았습니다. 훌륭해요!</li>';
+  } else {
+    $('result-errlist').innerHTML = r.errors.map(e=>{
+      let detail = `"${esc(e.word)}"`;
+      if(e.type==='발음 오류' && e.heard) detail = `"${esc(e.word)}" (인식된 발음: "${esc(e.heard)}")`;
+      return `<li><span class="etype">${e.type}</span>${detail}</li>`;
+    }).join('');
+  }
+}
+
+async function saveResultRecord(){
+  const r = S.lastResult;
+  let audioBase64 = '';
+  try{ audioBase64 = await blobToBase64(S.lastAudioBlob); }catch(e){ /* proceed without audio if this fails */ }
+  const rec = {
+    action:'saveRecord',
+    timestamp: Date.now(),
+    studentId: S.user.sid,
+    name: S.user.name,
+    textTitle: S.currentText.title,
+    score: r.score,
+    errorCount: r.errors ? r.errors.length : null,
+    errorsSummary: r.errors && r.errors.length ? r.errors.map(e=>`${e.type}:${e.word}`).join('; ') : '',
+    audioBase64: audioBase64,
+    mimeType: S.lastAudioMime
+  };
+  try{
+    await apiPost(rec, 30000);
+    return true;
+  }catch(e){
+    console.warn('record save failed', e);
+    return false;
+  }
+}
+
+$('btn-retry').addEventListener('click', openPractice);
+$('btn-other-text').addEventListener('click', goHome);
+
+show('view-login');
+</script>
+</body>
+</html>
